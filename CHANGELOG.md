@@ -2,6 +2,41 @@
 
 All notable changes to pi-rust are documented here. The major and minor version match the upstream pi release that pi-rust has parity with. The patch version counts pi-rust releases.
 
+## [1.4.7] - 2026-12-30
+
+### Added
+
+- **coding-agent:** complete built-in command arguments ([edc20de](https://github.com/yannelli/pi-rust/commit/edc20de31f4f50ad442baca3b616c9cdb9f7a8be))
+
+### Fixed
+
+- **packages:** build cargo extensions under the agent dir ([6d0880e](https://github.com/yannelli/pi-rust/commit/6d0880eba2b751744bdfc167465677d490b8f216))
+- **extensions:** refresh completions in custom editors ([19d0629](https://github.com/yannelli/pi-rust/commit/19d0629fe8fa431dac195c38a280a730f616d7cf))
+- **tui:** refresh completions on every edit ([ed382df](https://github.com/yannelli/pi-rust/commit/ed382df4a86165039a7630a0a6a99fc040f42716))
+- **bench:** wait on session pids only ([6f058f2](https://github.com/yannelli/pi-rust/commit/6f058f2c220112b6807a53d26a7653f0301db466))
+
+## [1.4.6] - 2026-12-30
+
+### Added
+
+- **coding-agent:** add release channel setting ([c768dc7](https://github.com/yannelli/pi-rust/commit/c768dc77fac0485df91892d202a5a757d4c4c422))
+
+## [1.4.5] - 2026-12-30
+
+### Added
+
+- **packages:** build native git extensions ([97df818](https://github.com/yannelli/pi-rust/commit/97df818784da3f70698f9554dc5a92d0490e7f06))
+- **marketplace:** show extension source repository ([5385b33](https://github.com/yannelli/pi-rust/commit/5385b33c84283f399550e41ecaccb7864873f9bb))
+
+### Changed
+
+- **extensions:** reuse bound theme methods ([d1d8ae7](https://github.com/yannelli/pi-rust/commit/d1d8ae78ce15291ee1f8c08a7478d289697fed52))
+- **extensions:** copy the theme only after it changes ([7b295fe](https://github.com/yannelli/pi-rust/commit/7b295fe54ec486976244f29fc8189e199327ce1c))
+
+### Fixed
+
+- **coding-agent:** load appearance.json at startup ([7a5dc9a](https://github.com/yannelli/pi-rust/commit/7a5dc9a3ef55e5ba77d45291e64d0931146f9e4e))
+
 ## [1.4.4] - 2026-12-30
 
 ### Added

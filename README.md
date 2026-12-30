@@ -161,7 +161,7 @@ pi-rust ports the upstream `pi` CLI and its libraries. This section lists the di
   See [RPC mode](crates/pi-coding-agent/docs/rpc.md#abort).
 - In RPC mode, extension dialogs wait until the client sends a command other than a `get_*` query. `get_commands` answers while a `session_start` handler waits for a dialog. Upstream pi sends dialogs at once and reads no input until its `session_start` handlers finish. See [RPC mode](crates/pi-coding-agent/docs/rpc.md#extension-dialogs).
 - `grep` and `find` use the Rust `ignore` crate, so pi-rust does not download `rg` or `fd`.
-- The version check and `pi update --self` use the releases of this repository.
+- The version check and `pi update --self` use the releases of this repository, from the `stable`, `nightly`, or `dev` [release channel](crates/pi-coding-agent/docs/install.md#release-channels).
 - `pi --version`, `pi -v`, and ACP report the pi-rust version. Its major and minor version match the upstream release that pi-rust has parity with (see [Releases](#releases)), so a client that requires that upstream release or an older one accepts pi-rust. Set `PI_REPORT_UPSTREAM_VERSION=1` to report the upstream version itself. See [Version reporting](crates/pi-coding-agent/docs/acp.md#version-reporting) for Paseo and other clients.
 - Newer models come from the catalog at `pi-rust.com` (`PI_CATALOG_URL` overrides it), which this repository generates from upstream's catalog generator at the upstream commit of the latest release. Upstream pi reads its catalog from `pi.dev`. See [Model catalog](docs/model-catalog.md).
 - `/bug` offers Upload Report, Open GitHub Issue, and Export as Zip. Upload Report sends the report privately to `pi-rust.com` (`PI_BUG_REPORT_URL` overrides it). Open GitHub Issue writes the zip archive and opens a public prefilled issue form on `yannelli/pi-rust`; you submit it and attach the zip yourself. Upstream pi uploads the report to its Radius gateway (`radius.pi.dev`).
@@ -172,7 +172,10 @@ pi-rust ports the upstream `pi` CLI and its libraries. This section lists the di
 - The `providerIdentity` setting chooses how model provider requests identify pi-rust. With `"pi"` (the default), the `User-Agent` is `pi/<version>` with the upstream pi version that pi-rust has parity with, and attribution headers name pi and `pi.dev`. With `"pi-rust"`, the `User-Agent` is `pi-rust/<pi-rust version>`, and attribution headers name pi-rust and `pi-rust.com`. Attribution headers are sent only while install telemetry is on. Upstream pi always reports its own version. See [Settings](crates/pi-coding-agent/docs/settings.md#provider-identity).
 - The completion list of the editor, also of an extension editor, differs from upstream pi in these ways:
   - An open or loading list stays when its commands or models change or when an extension replaces the editor, for example at the end of startup. Upstream pi closes it.
-  - Each key typed while the list loads asks for it again. Upstream pi ignores the space of a `/model ` typed before the list opens.
+  - The list follows every edit and cursor move, including spaces, deleted words and lines, yank, and undo. Upstream pi asks again only after letters, Backspace, Delete, and the arrow keys.
+  - Tab on a command name lists the arguments of the command, and an argument that takes a value lists the values. Upstream pi closes the list.
+  - The argument list starts without a chosen row, so Enter runs `/model ` as typed. Tab takes the first row, and Up and Down choose one. In upstream pi, Enter takes the first row.
+  - Enter runs a command with an argument typed in full. In upstream pi, the first Enter only closes the list.
   - An aborted completion request delays the next one by at most 250 ms. In upstream pi, a request that fails or never ends stops completions.
   - Tab after a command name and a space, such as `/model `, lists the arguments of the command, then files. Upstream pi lists files only, and only after more text.
 - Word movement in Chinese, Japanese, Korean (CJK), and Thai text uses ICU4X dictionaries, so some word boundaries differ from `Intl.Segmenter` in Node.
@@ -263,6 +266,7 @@ pi-rust ports the upstream `pi` CLI and its libraries. This section lists the di
 | Deferred context: the `contextExposure` setting and the skill frontmatter `exposure: deferred` keep skills and extension context entries, such as agent configs, out of the system prompt. `tool_search` finds them. | Lists every skill in the system prompt. Only tools can be deferred. | [Deferred context](crates/pi-coding-agent/docs/deferred-context.md) |
 | Fullscreen layout slots ([#320](https://github.com/yannelli/pi-rust/issues/320)): `ctx.ui.setSidePanel(factory, { width })` places an extension component to the right of the transcript and `ctx.ui.setBottomBar(factory)` one below the dock, in fullscreen mode. The panel is drawn at `width` columns, or 30% of the terminal without it, so a panel that fills its width leaves the transcript the rest of the row. `null` or `undefined` clears a slot. | Keeps `tui.layoutRoot` private, so an extension cannot place components beside the chat | [#320](https://github.com/yannelli/pi-rust/issues/320) |
 | A choice of extension engine: the `extensionRuntime` setting, `--extension-runtime`, and `PI_EXTENSION_RUNTIME` (`quickjs`, `node`, or `auto`) | Always runs extensions on Node | [Extension runtime](crates/pi-coding-agent/docs/cli.md#extension-runtime) |
+| Release channels: the `releaseChannel` setting and `PI_RELEASE_CHANNEL` (`stable`, `nightly`, or `dev`) choose the releases pi updates to | Updates only to the latest release | [Release channels](crates/pi-coding-agent/docs/install.md#release-channels) |
 
 ### Bug fixes that are open upstream
 
@@ -315,31 +319,29 @@ The tests use the `faux` provider and local mock HTTP servers. They do not need 
 
 pi-rust versions follow upstream pi. The major and minor version are those of the upstream release that pi-rust has full parity with, `syncedVersion` in [`docs/parity/upstream.json`](docs/parity/upstream.json). The patch version counts pi-rust releases and is never lower than upstream's. While `syncedVersion` is 1.4.0, releases are 1.4.0, 1.4.1, 1.4.2, and so on. When it moves to 1.5.0, the next release is 1.5.0. Releases before 1.4.0 used pi-rust's own 0.x versions.
 
-The commit messages decide whether to release, as in [Conventional Commits](https://www.conventionalcommits.org/):
+There are three [release channels](crates/pi-coding-agent/docs/install.md#release-channels):
 
-| Commit | Release |
+| Channel | Version | Published |
+| --- | --- | --- |
+| `stable` | `1.4.3` | When a maintainer runs the Release workflow |
+| `dev` | `1.4.3+dev.7`, tag `v1.4.3-dev.7`: 7 commits after 1.4.3 | After CI passes on `main`, if a releasable commit landed |
+| `nightly` | The version of its `dev` build | Every day at 06:23 UTC, from the newest `dev` build |
+
+The commit messages decide whether a commit is releasable, as in [Conventional Commits](https://www.conventionalcommits.org/):
+
+| Commit | Releasable |
 | --- | --- |
-| `feat:`, `fix:`, `perf:`, `revert:` | next patch |
-| `feat!:`, `fix!:`, or a `BREAKING CHANGE:` footer | next patch, listed under Breaking Changes |
-| `docs:`, `chore:`, `ci:`, `test:`, `refactor:`, `style:`, `build:` | none |
+| `feat:`, `fix:`, `perf:`, `revert:` | yes |
+| `feat!:`, `fix!:`, or a `BREAKING CHANGE:` footer | yes, listed under Breaking Changes |
+| `docs:`, `chore:`, `ci:`, `test:`, `refactor:`, `style:`, `build:` | no |
 
-After continuous integration (CI) passes on `main`, the Release workflow runs `cargo xtask plan`. If a release is necessary, the workflow does these steps:
+A `Thanks: @user` line in a commit message credits that GitHub user in the release notes.
 
-1. It increases the workspace version.
-2. It adds the new section at the top of `CHANGELOG.md`.
-3. It commits `chore(release): vX.Y.Z` and adds the tag `vX.Y.Z`.
-4. It builds all targets.
-5. It publishes the GitHub release with checksums.
-
-Other ways to start the workflow:
-
-- Push a `vX.Y.Z` tag for a release or `vX.Y.Z-rc.1` for a pre-release. The version must match `Cargo.toml`. Its major and minor must match `syncedVersion`, and its patch must be at least as high.
-- Run the workflow manually with `dry_run`. The workflow builds all targets and does not release.
-- Run the workflow manually with `bump` set to `patch` and with `dry_run` off. The workflow releases the next version when the commits do not need a release.
+A stable release increases the patch version, adds a section to `CHANGELOG.md`, and tags the commit on `main`. `dev` builds change no file on `main`. See the [release guide](docs/agents/release.md).
 
 ```sh
-cargo xtask plan                 # next version and release decision
-cargo xtask prepare 1.4.0        # set the version and update CHANGELOG.md
+cargo xtask plan                 # next stable version and release decision
+cargo xtask plan --channel dev   # next dev build and release decision
 cargo xtask notes 1.4.0          # print release notes
 ```
 
