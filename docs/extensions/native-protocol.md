@@ -1,6 +1,6 @@
 # Native extension protocol
 
-Created 2026-10-29. Last updated 2026-12-26.
+Created 2026-10-29. Last updated 2026-12-30.
 
 A native extension is a program that pi starts as a child process. pi and the child exchange JSON-RPC 2.0 messages. The built-in bridge (`crates/pi-coding-agent/src/extensions/js/native*.js`) runs in the extension runtime and maps each message onto the `pi` and `ctx` objects of the JavaScript extension API. The Rust SDK is `crates/pi-ext-sdk` in `yannelli/pi-rust-extensions`.
 
@@ -23,6 +23,31 @@ A package declares native extensions in `package.json`:
 - `args` and `env` are optional. pi adds `env` to its own environment.
 - Each entry loads as one extension. Its extension path is `native:<package name>/<args[0] or file name>`.
 - `--extension <file>` and the settings `extensions` list also accept an executable file that is not `.ts` or `.js`. Its path is `native:<file name>`.
+
+## Install from git
+
+`pi install git:<host>/<owner>/<repo>[@<ref>]` builds Rust extensions with `cargo`. The user needs [Rust](https://rustup.rs), but not npm.
+
+A repository needs no `package.json` when its root crate depends on `pi-ext-sdk` and has one binary. pi writes the manifest from `Cargo.toml` and puts the binary in `bin/`:
+
+```toml
+[package]
+name = "pi-ext-hello"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+pi-ext-sdk = { git = "https://github.com/yannelli/pi-rust-extensions", tag = "v0.5.53" }
+```
+
+Without an extension in the root crate, pi uses the only workspace member that is one.
+
+To set `args`, add `pi.cli` commands, or ship several binaries, add a `package.json` with `pi.native`. pi builds each `command` that the repository does not contain. The file name of `command` must be the name of a binary target.
+
+- The build is `cargo install --locked`, so commit `Cargo.lock`.
+- The build runs in a temporary clone. Cargo does not see the project that a package is installed in (`-l`).
+- `pi update` builds again when the commit changes or a program is missing. If the build fails, the extension does not start until a later update succeeds.
+- pi runs `npm install` for a native package only when its `package.json` has dependencies or scripts.
 
 ## Shell commands
 
@@ -91,7 +116,7 @@ A request that needs a ctx and arrives before the first event waits for that eve
 
 Requests that need a ctx:
 
-- `ui.notify`, `ui.select`, `ui.confirm`, `ui.input`, `ui.editor`, `ui.setStatus`, `ui.setTitle`, `ui.setEditorText`, `ui.getEditorText`, `ui.writeTerminal`, `ui.setWidget`, `ui.setFooter`, and `ui.custom`
+- `ui.notify`, `ui.select`, `ui.confirm`, `ui.input`, `ui.editor`, `ui.setStatus`, `ui.setTitle`, `ui.setEditorText`, `ui.getEditorText`, `ui.writeTerminal`, `ui.setWidget`, `ui.setFooter`, `ui.setHeader`, and `ui.custom`
 - `session.getEntries`, `session.getBranch`, and `session.findCustomMessageIds`
 - `model.get`, `model.set`, and `model.find`
 - `ctx.*`
@@ -136,6 +161,7 @@ Params:
 - `theme_changed`
 - `ui.working`
 - `ui.chatStyle`
+- `ui.setHeader`
 - `contextEntries`: a `resources_discover` result can have `contextEntries`. See [Deferred context](../../crates/pi-coding-agent/docs/deferred-context.md#extension-api-context-entries).
 - `toolResultExpander`
 - `providerAuth`: the `before_provider_auth` event. See [pi-rust events](#pi-rust-events).
@@ -410,6 +436,7 @@ A tool with `renderCall: true` or `renderResult: true` draws its own call or res
 | `ui.setStatus` | `{ key, text \| null }` | `null` |
 | `ui.setWidget` | `{ key, lines: string[] \| null, placement?: "aboveEditor" \| "belowEditor" }` | `null` |
 | `ui.setFooter` | `{ lines: string[] \| null }` | `null` |
+| `ui.setHeader` | `{ lines: string[] \| null, expandedLines?: string[] }` | `null` |
 | `ui.setTitle` | `{ title }` | `null` |
 | `ui.setWorkingMessage` | `{ message? }` | `null` |
 | `ui.setWorkingIndicator` | `{ frames?: string[], intervalMs? }` | `null` |
@@ -421,7 +448,7 @@ A tool with `renderCall: true` or `renderResult: true` draws its own call or res
 | `ui.getEditorText` | `{}` | string |
 | `ui.writeTerminal` | `{ data, tmuxPassthrough? }` | `true` when pi wrote to the terminal (`tui` mode), else `false` |
 | `ui.custom` | `{ surface, lines, overlay?, overlayOptions? }` | `{ result }` when the panel closes |
-| `ui.update` | `{ surface, lines }` | `null` |
+| `ui.update` | `{ surface, lines, expandedLines? }` | `null` |
 | `ui.close` | `{ surface, result? }` | `null` |
 
 Dialogs and `ui.custom` return error `-32001` when pi has no UI. `$/cancelRequest` closes an open dialog.
@@ -472,6 +499,7 @@ Line-based surfaces:
 
 - a widget (surface `widget:<key>`)
 - the footer (surface `footer`)
+- the startup header (surface `header`)
 - a `ui.custom` panel (surface chosen by the extension)
 
 The host renders the last lines the extension pushed, cut to the render width. Each push redraws the screen. In modes other than `tui`, widgets go to pi as plain lines and get no `ui.resize`.
@@ -484,7 +512,14 @@ When the render width or the terminal height changes, the host sends `ui.resize`
 
 A panel gets each key as `ui.key`. `data` is the raw terminal input. `key` is the key id of pi-tui `parseKey` (for example `shift+enter`, `ctrl+c`, or `q`), or `null`.
 
-The extension closes a panel with `ui.close`, and the `ui.custom` request then answers `{ result }`. When the extension cancels an open `ui.custom` with `$/cancelRequest`, pi closes the panel and sends `ui.closed`, and the request answers `{ result: null }`. `ui.close` on a widget or the footer removes it.
+The extension closes a panel with `ui.close`, and the `ui.custom` request then answers `{ result }`. When the extension cancels an open `ui.custom` with `$/cancelRequest`, pi closes the panel and sends `ui.closed`, and the request answers `{ result: null }`. `ui.close` on a widget, the header, or the footer removes it.
+
+`ui.setHeader` replaces the logo, version, and key hints at the top of the TUI. It does nothing in other modes.
+
+- pi shows `expandedLines` while tool output is expanded (`app.tools.expand`), and `lines` otherwise. Without `expandedLines`, it always shows `lines`. Each `ui.setHeader` and `ui.update` replaces both.
+- `lines: null` restores the built-in header.
+- The last extension that sets a header owns it. pi sends `ui.closed` with the surface `header` to the extension that it replaces. That extension cannot change or remove the new header. A new `ui.setHeader` takes the header back, so do not send one in answer to `ui.closed`.
+- To change only the logo or hide parts of the built-in header, use [`appearance.json`](../../crates/pi-coding-agent/docs/terminal.md#appearance).
 
 ### Session, model, and tools
 
