@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "defaultRevision": "sha256-7ce4760d427d8f9885c36e3612e17c7129a4906d112bb9b622dd4fa85eb18743",
+  "catalogs": [
+    {
+      "minimumPiVersion": "0.7.0",
+      "revision": "sha256-7ce4760d427d8f9885c36e3612e17c7129a4906d112bb9b622dd4fa85eb18743",
+      "publishedAt": "2026-12-30T23:50:28.792Z",
+      "upstreamCommit": "531340f100c6b682a602657b699a0ac27d522c30"
+    }
+  ]
+}
