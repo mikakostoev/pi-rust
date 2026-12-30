@@ -1,0 +1,56 @@
+name: Sync upstream
+
+# Keeps fork main as a clean mirror of yannelli/pi-rust's main and merges
+# upstream into fork-main, which carries this fork's local commits such as the
+# appearance config and this workflow. Conflicts on fork-main fail the job
+# without changing fork-main.
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out fork-main
+        uses: actions/checkout@v4
+        with:
+          ref: fork-main
+          fetch-depth: 0
+          # Using a PAT here also makes synced commits trigger CI. Without one,
+          # GITHUB_TOKEN still updates both branches.
+          token: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
+
+      - name: Update main mirror and merge into fork-main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/yannelli/pi-rust.git
+          git fetch --no-tags upstream main
+          echo "Updating the clean main mirror..."
+          git push origin upstream/main:refs/heads/main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "fork-main already contains upstream/main."
+            exit 0
+          fi
+          echo "Merging upstream/main into fork-main..."
+          if ! git merge --no-edit upstream/main; then
+            conflicts=$(git diff --name-only --diff-filter=U || true)
+            git merge --abort || true
+            echo "Merge conflict while syncing upstream/main; fork-main was not changed."
+            echo "Conflicting files:"
+            printf '%s\n' "$conflicts"
+            exit 1
+          fi
+          git push origin HEAD:refs/heads/fork-main
